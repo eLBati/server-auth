@@ -7,7 +7,7 @@ import jwt  # pylint: disable=missing-manifest-dependency
 
 from odoo import fields
 from odoo.exceptions import AccessError
-from odoo.tests.common import TransactionCase, new_test_user, tagged
+from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.auth_jwt.exceptions import UnauthorizedInvalidToken
 
@@ -410,7 +410,7 @@ class TestFlow(common.OAuthServerMixin, TransactionCase):
         ]
         for index, change in enumerate(changes):
             with self.subTest(change=index):
-                user = new_test_user(self.env, login="oauth_change_%s" % index)
+                user = common.new_test_user(self.env, login="oauth_change_%s" % index)
                 client = self.client.copy({"name": "Copy %s" % index})
                 authorization, tokens = self.tokens(client=client, user=user)
                 self.assertEqual(self.check_token(tokens["access_token"]), user.id)
