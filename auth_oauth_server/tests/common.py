@@ -8,13 +8,21 @@ found in a test module's namespace.
 
 import secrets
 
-from odoo.tests.common import new_test_user
+from odoo.tests.common import new_test_user as odoo_new_test_user
+
+from odoo.addons.auth_jwt.exceptions import UnauthorizedInvalidToken  # noqa: F401
 
 from ..utils import pkce_s256
 
 ISSUER = "https://erp.example.com"
 REDIRECT_URI = "https://app.example.com/callback"
 LOOPBACK_REDIRECT_URI = "http://127.0.0.1/callback"
+# new_test_user() uses the login, which the rules of password_security refuse
+PASSWORD = "OAuth-server-1"
+
+
+def new_test_user(env, login, **kwargs):
+    return odoo_new_test_user(env, login=login, password=PASSWORD, **kwargs)
 
 
 def pkce_pair():

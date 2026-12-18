@@ -134,7 +134,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
         self.assertEqual(query_of(back), query)
 
     def test_authorization_code_flow(self):
-        self.authenticate(self.user.login, self.user.login)
+        self.authenticate(self.user.login, common.PASSWORD)
         verifier, query = self.authorize_query()
         response = self.open_authorize(query)
         self.assertEqual(response.headers["X-Frame-Options"], "DENY")
@@ -179,7 +179,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
         )
 
     def test_deny(self):
-        self.authenticate(self.user.login, self.user.login)
+        self.authenticate(self.user.login, common.PASSWORD)
         _verifier, query = self.authorize_query()
         response = self.decide(*self.consent_form(query), decision="deny")
         self.assertEqual(response.status_code, 303)
@@ -190,7 +190,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
         self.assertNotIn("code", answer)
 
     def test_decision_is_bound_to_the_request(self):
-        self.authenticate(self.user.login, self.user.login)
+        self.authenticate(self.user.login, common.PASSWORD)
         _verifier, query = self.authorize_query()
         csrf_token, consent = self.consent_form(query)
         tampered = consent[:-1] + ("1" if consent.endswith("0") else "0")
@@ -198,7 +198,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
         self.assertEqual(response.status_code, 400)
         self.assertNotIn("Location", response.headers)
         # another user cannot use it
-        self.authenticate(self.other_user.login, self.other_user.login)
+        self.authenticate(self.other_user.login, common.PASSWORD)
         other_csrf_token, _consent = self.consent_form(query)
         response = self.decide(other_csrf_token, consent)
         self.assertEqual(response.status_code, 400)
@@ -209,7 +209,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
         )
 
     def test_authorize_errors(self):
-        self.authenticate(self.user.login, self.user.login)
+        self.authenticate(self.user.login, common.PASSWORD)
         # the redirect URI is not trusted: show the error, never redirect
         _verifier, query = self.authorize_query(
             redirect_uri="https://evil.example.com/callback"
@@ -274,6 +274,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
             "grant_type": "authorization_code",
             "code": code,
             "code_verifier": verifier,
+            "redirect_uri": common.REDIRECT_URI,
             "client_id": self.client.identifier,
         }
         self.assertEqual(self.token_request(data).status_code, 200)
@@ -289,6 +290,7 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
                 "grant_type": "authorization_code",
                 "code": code,
                 "code_verifier": verifier,
+                "redirect_uri": common.REDIRECT_URI,
             },
             headers={
                 "Authorization": "Basic "
@@ -299,6 +301,17 @@ class TestControllers(common.OAuthServerMixin, HttpCase):
 
     def test_revoke(self):
         authorization, tokens = self.tokens()
+        response = self.post(
+            "/oauth/revoke",
+            {
+                "token": tokens["refresh_token"],
+                "client_id": self.confidential_client.identifier,
+                "client_secret": self.client_secret,
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "invalid_grant")
+        self.assertFalse(authorization.revoked)
         response = self.post(
             "/oauth/revoke",
             {"token": tokens["refresh_token"], "client_id": self.client.identifier},
